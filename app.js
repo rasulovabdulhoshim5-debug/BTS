@@ -1,250 +1,98 @@
-(() => {
-  const STORAGE_KEY = 'btsExpressDemoOrdersV1';
-  const steps = [
-    'Buyurtma qabul qilindi',
-    'Kuryer jo‘natmani qabul qildi',
-    'Saralash markazida',
-    'Yetkazib berish yo‘lida',
-    'Yetkazib berildi'
-  ];
-  const $ = (selector, root = document) => root.querySelector(selector);
-  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+'use strict';
 
-  const readOrders = () => {
-    try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      return Array.isArray(value) ? value : [];
-    } catch (_) { return []; }
-  };
-  const saveOrders = (orders) => localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[char]));
-  const formatDate = (value) => {
-    try { return new Intl.DateTimeFormat('uz-UZ', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
-    catch (_) { return String(value || ''); }
-  };
+const PRODUCTS = [
+  {id:'bigmac',name:'Big Burger',category:'burger',categoryName:'Burgerlar',desc:'Ikki dona mol go‘shti kotleti, pishloq, yangi salat va maxsus sous.',price:49000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202302_0005-999_BigMac_2000x2000.png.coredownload.png',badge:'MASHHUR',popular:1,options:['Oddiy','Katta'],addons:[['Qo‘shimcha pishloq',5000],['Qo‘shimcha kotlet',12000],['Pomidor',3000]]},
+  {id:'chicken',name:'Chicken Burger',category:'chicken',categoryName:'Tovuq',desc:'Qarsildoq tovuq filesi, salat bargi va mayin sous.',price:39000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202302_4314-999_McChicken_2000x2000.png.coredownload.png',badge:'YANGI',popular:2,options:['Oddiy','Katta'],addons:[['Qo‘shimcha pishloq',5000],['Achchiq sous',3000],['Salat',2000]]},
+  {id:'cheese',name:'Cheeseburger',category:'burger',categoryName:'Burgerlar',desc:'Mol go‘shti kotleti, eritilgan pishloq va yumshoq bulochka.',price:32000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202302_0003-999_CheeseburgerAlt_2000x2000.png.coredownload.png',badge:'KLASSIKA',popular:3,options:['Oddiy','Katta'],addons:[['Qo‘shimcha pishloq',5000],['Qo‘shimcha kotlet',12000]]},
+  {id:'crispy',name:'Crispy Chicken',category:'chicken',categoryName:'Tovuq',desc:'Qarsildoq qoplamadagi tovuq, yangi sabzavotlar bilan.',price:42000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202012_0383_CrispyChickenSandwich_PotatoBun_2000x2000.png.coredownload.png',badge:'QARSILDOQ',popular:4,options:['Oddiy','Katta'],addons:[['Qo‘shimcha pishloq',5000],['Achchiq sous',3000]]},
+  {id:'fries',name:'Kartoshka fri',category:'sides',categoryName:'Garnirlar',desc:'Tashqi tomoni qarsildoq, ichi yumshoq tillarang kartoshka.',price:18000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/8932_MediumFries.uuid.png.coredownload.png',badge:'SEVIMLI',popular:5,options:['Kichik','O‘rta','Katta'],addons:[['Pishloqli sous',5000],['Ketchup',2000]]},
+  {id:'nuggets',name:'Chicken Nuggets',category:'chicken',categoryName:'Tovuq',desc:'Oltinrang qoplamali tovuq bo‘laklari, sous bilan.',price:29000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202208_5280_10McNuggets_Stacked_2000x2000.png.coredownload.png',badge:'TOP TANLOV',popular:6,options:['6 dona','9 dona','12 dona'],addons:[['Barbekyu sous',3000],['Pishloqli sous',5000]]},
+  {id:'tenders',name:'Chicken Tenders',category:'chicken',categoryName:'Tovuq',desc:'Uzun shakldagi qarsildoq tovuq bo‘laklari.',price:34000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/stripsassetcropped.jpg',badge:'',popular:7,options:['3 dona','5 dona'],addons:[['Barbekyu sous',3000],['Achchiq sous',3000]]},
+  {id:'pie',name:'Olmali pirog',category:'dessert',categoryName:'Desertlar',desc:'Iliq, yupqa qatlamli xamir va mevali ichlik.',price:16000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202004_0706_BakedApplePie_Broken_2000x2000.png.coredownload.png',badge:'SHIRIN',popular:8,options:['1 dona','2 dona'],addons:[]},
+  {id:'cola',name:'Muzdek kola',category:'drinks',categoryName:'Ichimliklar',desc:'Muz bilan beriladigan salqin gazlangan ichimlik.',price:14000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202112_0521_MediumCoke_Glass_2000x2000.png.coredownload.png',badge:'SALQIN',popular:9,options:['Kichik','O‘rta','Katta'],addons:[['Muzsiz',0]]},
+  {id:'coffee',name:'Muzli qahva',category:'drinks',categoryName:'Ichimliklar',desc:'Sutli, muzdek qahva — tetiklantiruvchi tanaffus.',price:22000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/media-library/menu-items/NR_202601_1212_MediumIcedCoffee_2000x2000.png.coredownload.png',badge:'',popular:10,options:['Kichik','O‘rta','Katta'],addons:[['Vanil siropi',4000]]},
+  {id:'softserve',name:'Vanilli muzqaymoq',category:'dessert',categoryName:'Desertlar',desc:'Yumshoq teksturali vanil ta’mli muzqaymoq.',price:12000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/0366_VanillaCone.uuid.png.coredownload.png',badge:'',popular:11,options:['Oddiy','Katta'],addons:[['Shokolad sousi',4000]]},
+  {id:'sundae',name:'Shokoladli desert',category:'dessert',categoryName:'Desertlar',desc:'Vanilli muzqaymoq va ustidan shokoladli sous.',price:19000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/0345_CaramelSundae.uuid.png.coredownload.png',badge:'',popular:12,options:['Oddiy','Katta'],addons:[['Yong‘oq sepmasi',3000]]},
+  {id:'doublebeef',name:'Double Beef Burger',category:'burger',categoryName:'Burgerlar',desc:'Ikki qavat mol go‘shti, cheddar pishlog‘i, salat va maxsus sous.',price:61000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202302_0004-999_DoubleCheeseburger_2000x2000.png.coredownload.png',badge:'PREMIUM',popular:13,options:['Oddiy','Katta'],sizeExtras:{'Katta':8000},addons:[['Qo‘shimcha cheddar',5000],['Qo‘shimcha kotlet',14000],['Jalapeno',3000]]},
+  {id:'fishburger',name:'Fish Burger',category:'burger',categoryName:'Burgerlar',desc:'Yumshoq bulochka, qarsildoq baliq filesi va yengil sous.',price:39000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202302_5926-999_Filet-O-Fish_HalfSlice_2000x2000.png.coredownload.png',badge:'YANGI',popular:14,options:['Oddiy','Katta'],sizeExtras:{'Katta':6000},addons:[['Pishloq',5000],['Qo‘shimcha sous',2000]]},
+  {id:'wrapchicken',name:'Chicken Wrap',category:'wraps',categoryName:'Lavash va wrap',desc:'Grilda pishgan tovuq, yangi sabzavotlar va maxsus sous lavash ichida.',price:38000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/stripsassetcropped.jpg',badge:'YANGI',popular:15,options:['Oddiy','Katta'],sizeExtras:{'Katta':7000},addons:[['Pishloq',5000],['Achchiq sous',3000]]},
+  {id:'wrapbeef',name:'Beef Wrap',category:'wraps',categoryName:'Lavash va wrap',desc:'Mol go‘shti, pomidor, salat va yumshoq sousli to‘yimli wrap.',price:42000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202201_0007-005_QuarterPounderwithCheese_2000x2000.png.coredownload.png',badge:'',popular:16,options:['Oddiy','Katta'],sizeExtras:{'Katta':7000},addons:[['Qo‘shimcha go‘sht',12000],['Pishloq',5000]]},
+  {id:'wings',name:'Spicy Chicken Wings',category:'chicken',categoryName:'Tovuq',desc:'Achchiq sous bilan qoplangan qarsildoq tovuq qanotchalari.',price:35000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/stripsassetcropped.jpg',badge:'ACHCHIQ',popular:17,options:['4 dona','6 dona','10 dona'],sizeExtras:{'6 dona':12000,'10 dona':27000},addons:[['Barbekyu sous',3000],['Sovuq ranch sous',3000]]},
+  {id:'cheesesticks',name:'Pishloqli tayoqchalar',category:'sides',categoryName:'Garnirlar',desc:'Ichida erigan pishloq, ustida tillarang qarsildoq qoplama.',price:23000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202208_0060_6McNuggets_Broken_2000x2000.png.coredownload.png',badge:'',popular:18,options:['4 dona','6 dona'],sizeExtras:{'6 dona':10000},addons:[['Marinara sous',3000]]},
+  {id:'onionrings',name:'Piyoz halqalari',category:'sides',categoryName:'Garnirlar',desc:'Yengil qoplamada qovurilgan piyoz halqalari.',price:17000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/8932_MediumFries.uuid.png.coredownload.png',badge:'',popular:19,options:['Kichik','Katta'],sizeExtras:{'Katta':6000},addons:[['Pishloqli sous',5000],['Ketchup',2000]]},
+  {id:'loadedfries',name:'Pishloqli Loaded Fries',category:'sides',categoryName:'Garnirlar',desc:'Tillarang fri, pishloqli sous va ustiga sepilgan qo‘shimchalar.',price:29000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/8932_MediumFries.uuid.png.coredownload.png',badge:'TOP',popular:20,options:['Oddiy','Katta'],sizeExtras:{'Katta':7000},addons:[['Bekon o‘rniga qo‘shimcha pishloq',5000],['Jalapeno',3000]]},
+  {id:'gardensalad',name:'Garden Salad',category:'salads',categoryName:'Salatlar',desc:'Bodring, pomidor, ko‘katlar va yengil salat sousi.',price:25000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_201907_3642_SouthwestSalad_Grilled_2000x2000.png.coredownload.png',badge:'YANGI',popular:21,options:['Oddiy','Katta'],sizeExtras:{'Katta':7000},addons:[['Feta pishlog‘i',6000],['Zaytun',4000]]},
+  {id:'chickensalad',name:'Chicken Salad',category:'salads',categoryName:'Salatlar',desc:'Tovuq bo‘laklari, yangi ko‘katlar va qarsildoq qo‘shimchalar.',price:33000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_201907_3642_SouthwestSalad_Grilled_2000x2000.png.coredownload.png',badge:'',popular:22,options:['Oddiy','Katta'],sizeExtras:{'Katta':8000},addons:[['Qo‘shimcha tovuq',10000],['Pishloq',5000]]},
+  {id:'breakfastmuffin',name:'Ertalabki muffin',category:'breakfast',categoryName:'Nonushta',desc:'Issiq non, tuxum, pishloq va mazali kotlet bilan nonushta.',price:27000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202004_0046_EggMcMuffin_2000x2000.png.coredownload.png',badge:'NONUSHTA',popular:23,options:['Oddiy','Katta'],sizeExtras:{'Katta':7000},addons:[['Qo‘shimcha tuxum',5000],['Pishloq',4000]]},
+  {id:'pancakes',name:'Pankeyk to‘plami',category:'breakfast',categoryName:'Nonushta',desc:'Yumshoq pankeyklar, sariyog‘ va shirin sirop bilan.',price:25000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202208_0031_3HotCakes_2000x2000.png.coredownload.png',badge:'NONUSHTA',popular:24,options:['3 dona','5 dona'],sizeExtras:{'5 dona':12000},addons:[['Asal',4000],['Mevali sirop',4000]]},
+  {id:'brownie',name:'Shokoladli Brownie',category:'dessert',categoryName:'Desertlar',desc:'Quyuq shokolad ta’mli yumshoq brownie bo‘lagi.',price:18000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/3832_OreoMcFlurry.uuid%20%281%29.png.coredownload.png',badge:'SHIRIN',popular:25,options:['1 dona','2 dona'],sizeExtras:{'2 dona':16000},addons:[['Shokolad sousi',3000]]},
+  {id:'strawberryshake',name:'Qulupnayli milkshake',category:'drinks',categoryName:'Ichimliklar',desc:'Qulupnay ta’mli sovuq, qaymoqli milkshake.',price:23000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/1513_MediumStrawberryShake_Glass_A1.uuid.png.coredownload.png',badge:'YANGI',popular:26,options:['Kichik','O‘rta','Katta'],sizeExtras:{'O‘rta':4000,'Katta':8000},addons:[['Qaymoq',3000]]},
+  {id:'orangejuice',name:'Apelsin sharbati',category:'drinks',categoryName:'Ichimliklar',desc:'Apelsin ta’mli salqin ichimlik.',price:16000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202212_3582_MediumMinuteMaidPremiumOrangeJuice_2000x2000.png.coredownload.png',badge:'',popular:27,options:['Kichik','O‘rta','Katta'],sizeExtras:{'O‘rta':3000,'Katta':6000},addons:[['Muzsiz',0]]},
+  {id:'chickenwrapmeal',name:'Chicken Wrap Combo',category:'wraps',categoryName:'Lavash va wrap',desc:'Chicken wrap, kartoshka fri va ichimlikdan iborat to‘plam.',price:59000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/stripsassetcropped.jpg',badge:'KOMBO',popular:28,options:['Oddiy','Katta'],sizeExtras:{'Katta':9000},addons:[['Pishloqli sous',4000],['Ichimlikni katta qilish',5000]]},
+  {id:'crispyfillet',name:'Crispy Fillet Burger',category:'chicken',categoryName:'Tovuq',desc:'Qarsildoq tovuq filesi, yangi salat barglari va maxsus sous.',price:36000,img:'https://corporate.mcdonalds.com/content/dam/sites/corp/nfl/newsroom/menu-items-2023/NR_202012_0383_CrispyChickenSandwich_PotatoBun_2000x2000.png.coredownload.png',badge:'YANGI',popular:29,options:['Oddiy','Katta'],sizeExtras:{'Katta':6000},addons:[['Pishloq',5000],['Achchiq sous',3000]]}
+];
+const STORAGE={cart:'mcd_demo_cart_v1',orders:'mcd_demo_orders_v1',favs:'mcd_demo_favs_v1',profile:'mcd_demo_profile_v1',points:'mcd_demo_points_v1'};
+const STATUS=[
+  {id:'accepted',label:'Buyurtma qabul qilindi',detail:'Buyurtmangiz tizimga qo‘shildi.'},
+  {id:'preparing',label:'Tayyorlanmoqda',detail:'Taomingiz tayyorlanmoqda.'},
+  {id:'ready',label:'Tayyor',detail:'Buyurtmangiz tayyor bo‘ldi.'},
+  {id:'ontheway',label:'Yo‘lda',detail:'Buyurtma yetkazib berish yo‘lida.'},
+  {id:'delivered',label:'Yetkazib berildi',detail:'Buyurtma topshirildi.'}
+];
+let activeCategory='all', searchTerm='', currentProduct=null, lastOrderId=null, appliedCoupon=false, useRewardPoints=false, favoritesOnly=false, toastTimer=null;
+let cart=readStore(STORAGE.cart,[]), orders=readStore(STORAGE.orders,[]), favorites=readStore(STORAGE.favs,[]), profile=readStore(STORAGE.profile,null);
+const $=(s,root=document)=>root.querySelector(s); const $$=(s,root=document)=>Array.from(root.querySelectorAll(s));
+function readStore(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch{return fallback}}
+function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{showToast('Brauzer xotirasiga saqlab bo‘lmadi.')}}
+function money(n){return new Intl.NumberFormat('uz-UZ').format(Math.round(n))+' so‘m'}
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function productById(id){return PRODUCTS.find(p=>p.id===id)}
+function cartQty(){return cart.reduce((s,i)=>s+i.qty,0)}
+function subtotal(){return cart.reduce((s,i)=>s+i.price*i.qty,0)}
+function deliveryCost(){return cart.length&&subtotal()<100000?10000:0}
+function discount(){const promo=appliedCoupon?Math.round(subtotal()*.10):0;const points=useRewardPoints&&subtotal()>=20000&&readStore(STORAGE.points,0)>=200?5000:0;return Math.min(subtotal(),promo+points)}
+function grandTotal(){return Math.max(0,subtotal()+deliveryCost()-discount())}
+function showToast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
+function setBodyLock(){const anyOpen=$('#cartDrawer').classList.contains('open')||$$('.modal-backdrop.open').length>0;document.body.classList.toggle('locked',anyOpen)}
+function openModal(id){const el=document.getElementById(id);if(!el)return;el.classList.add('open');setBodyLock()}
+function closeModal(id){const el=document.getElementById(id);if(!el)return;el.classList.remove('open');setBodyLock()}
+function renderProducts(){let items=PRODUCTS.filter(p=>(activeCategory==='all'||p.category===activeCategory)&&(!favoritesOnly||favorites.includes(p.id))&&(`${p.name} ${p.desc} ${p.categoryName}`).toLowerCase().includes(searchTerm.toLowerCase()));const sort=$('#sortSelect').value;if(sort==='low')items.sort((a,b)=>a.price-b.price);else if(sort==='high')items.sort((a,b)=>b.price-a.price);else if(sort==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'uz'));else if(sort==='new')items.sort((a,b)=>b.popular-a.popular);else items.sort((a,b)=>a.popular-b.popular);$('#productCount').textContent=items.length;$('#emptyState').classList.toggle('hidden',items.length!==0);$('#productGrid').innerHTML=items.map(p=>`<article class="product-card"><div class="product-image" data-product="${p.id}"><img src="${escapeHTML(p.img)}" alt="${escapeHTML(p.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">${p.badge?`<span class="product-badge">${escapeHTML(p.badge)}</span>`:''}<button class="favorite-button ${favorites.includes(p.id)?'active':''}" data-favorite="${p.id}" aria-label="Sevimlilarga qo‘shish">${favorites.includes(p.id)?'♥':'♡'}</button></div><div class="product-info"><span class="product-category">${escapeHTML(p.categoryName)}</span><h3>${escapeHTML(p.name)}</h3><p>${escapeHTML(p.desc)}</p><div class="product-bottom"><span class="product-price">${money(p.price)}</span><button class="add-button" data-product="${p.id}" aria-label="${escapeHTML(p.name)} tafsilotlari va savatga qo‘shish">+</button></div></div></article>`).join('');$('#favoritesOnlyBtn')?.classList.toggle('active',favoritesOnly);$('#favoritesOnlyBtn').textContent=favoritesOnly?'♥ Sevimlilar':'♡ Sevimlilar';}
+function setCategory(category){activeCategory=category;$$('[data-category]').forEach(b=>b.classList.toggle('active',b.dataset.category===category));$$('.category-tile').forEach(b=>b.classList.toggle('selected',b.dataset.category===category));renderProducts()}
+function addToCart(product,qty=1,options=[],extraPrice=0){const key=product.id+'|'+options.join('|');const found=cart.find(i=>i.key===key);if(found)found.qty+=qty;else cart.push({key,id:product.id,name:product.name,price:product.price+extraPrice,basePrice:product.price,qty,options});writeStore(STORAGE.cart,cart);renderCart();showToast(`${product.name} savatga qo‘shildi`)}
+function selectedSizeExtra(product,size){if(!size||size===product.options?.[0])return 0;if(product.sizeExtras&&Object.prototype.hasOwnProperty.call(product.sizeExtras,size))return product.sizeExtras[size];if(size==='Katta')return 6000;if(size==='O‘rta')return 3000;if(product.id==='nuggets'&&size==='9 dona')return 6000;if(product.id==='nuggets'&&size==='12 dona')return 11000;if(product.id==='tenders'&&size==='5 dona')return 8000;if(product.id==='pie'&&size==='2 dona')return 14000;return 0}
+function modalExtraPrice(){if(!currentProduct)return 0;const size=$('[data-size].selected',$('#productModalContent'))?.dataset.size||currentProduct.options?.[0]||'';const sizeExtra=selectedSizeExtra(currentProduct,size);const addonExtra=$$('[data-addon-index]:checked',$('#productModalContent')).reduce((sum,cb)=>sum+(currentProduct.addons[Number(cb.dataset.addonIndex)]?.[1]||0),0);return sizeExtra+addonExtra}
+function updateModalPrice(){if(currentProduct)$('#modalProductPrice').textContent=money(currentProduct.price+modalExtraPrice())}
+function changeQty(key,delta){const item=cart.find(i=>i.key===key);if(!item)return;item.qty+=delta;if(item.qty<=0)cart=cart.filter(i=>i.key!==key);writeStore(STORAGE.cart,cart);renderCart()}
+function renderCart(){const count=cartQty();$('#cartCount').textContent=count;$('#drawerCount').textContent=`(${count})`;$('#floatingCount').textContent=count;$('#floatingCart').classList.toggle('hidden',count===0);$('#cartItems').innerHTML=cart.length?cart.map(i=>{const p=productById(i.id);return `<div class="cart-line"><img src="${escapeHTML(p?.img||PRODUCTS[0].img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><div><h4>${escapeHTML(i.name)}</h4><small>${escapeHTML(i.options.join(', ')||'Standart')}</small><div class="quantity-control"><button data-qty="${escapeHTML(i.key)}" data-delta="-1" aria-label="Kamaytirish">−</button><span>${i.qty}</span><button data-qty="${escapeHTML(i.key)}" data-delta="1" aria-label="Ko‘paytirish">+</button></div></div><div class="cart-line-price">${money(i.price*i.qty)}</div></div>`}).join(''):`<div class="cart-empty"><span>🛍️</span><b>Savatingiz hozircha bo‘sh</b><p>Menyudan yoqtirgan taomingizni qo‘shing.</p><button class="btn btn-yellow" data-close="cart" onclick="document.querySelector('#menu').scrollIntoView({behavior:'smooth'})">Menyuga o‘tish</button></div>`;$('#subtotal').textContent=money(subtotal());$('#deliveryFee').textContent=deliveryCost()===0&&cart.length?'Bepul (100 000 so‘mdan)':' '+money(deliveryCost());$('#discountLine').classList.toggle('hidden',!discount());$('#discountAmount').textContent='−'+money(discount());$('#cartTotal').textContent=money(grandTotal());$('#checkoutOpen').disabled=!cart.length;const points=readStore(STORAGE.points,0);if(useRewardPoints&&(points<200||subtotal()<20000))useRewardPoints=false;const rewardBox=$('#useRewardPoints');if(rewardBox){rewardBox.disabled=points<200||subtotal()<20000;rewardBox.checked=useRewardPoints&&points>=200&&subtotal()>=20000;$('#rewardPointsHint').textContent=points>=200?`${points} ball mavjud · 200 ball = 5 000 so‘m chegirma`:`${points} ball mavjud · chegirma uchun 200 ball kerak`; }$('#clearCart').disabled=!cart.length;}
+function openCart(){$('#cartOverlay').classList.add('show');$('#cartDrawer').classList.add('open');$('#cartDrawer').setAttribute('aria-hidden','false');setBodyLock()}
+function closeCart(){$('#cartOverlay').classList.remove('show');$('#cartDrawer').classList.remove('open');$('#cartDrawer').setAttribute('aria-hidden','true');setBodyLock()}
+function openProductModal(id){const p=productById(id);if(!p)return;currentProduct=p;const options=p.options||[];$('#productModalContent').innerHTML=`<div class="product-modal-layout"><div class="product-modal-image"><img src="${escapeHTML(p.img)}" alt="${escapeHTML(p.name)}" decoding="async" referrerpolicy="no-referrer"></div><div class="product-modal-body"><span class="eyebrow red">${escapeHTML(p.categoryName)}</span><h2 id="productModalTitle">${escapeHTML(p.name)}</h2><p>${escapeHTML(p.desc)}</p><div class="product-detail-note">🍽️ Yangi tayyorlanadi · ⏱ Taxminan 8–15 daqiqa</div><div class="customize-group"><b>Hajmini tanlang</b><div class="option-row" id="sizeOptions">${options.map((o,i)=>`<button type="button" class="option-chip ${i===0?'selected':''}" data-size="${escapeHTML(o)}">${escapeHTML(o)}</button>`).join('')}</div></div>${p.addons.length?`<div class="customize-group"><b>Qo‘shimchalar</b>${p.addons.map((a,i)=>`<div class="addon-row"><label><input type="checkbox" data-addon-index="${i}"> ${escapeHTML(a[0])}</label><span>${a[1]?'+ '+money(a[1]):'Bepul'}</span></div>`).join('')}</div>`:''}<div class="modal-add-row"><strong id="modalProductPrice">${money(p.price)}</strong><button class="btn btn-yellow" id="modalAdd">Savatga qo‘shish <span>+</span></button></div></div></div>`;openModal('productModal');}
+function openCheckout(){if(!cart.length)return;$('#checkoutTotal').textContent=money(grandTotal());closeCart();openModal('checkoutModal');}
+function checkoutTotalFor(mode){return Math.max(0,subtotal()+(mode==='delivery'?deliveryCost():0)-discount())}
+function updateFulfillment(){const value=$('input[name="fulfillment"]:checked')?.value||'delivery';$$('.address-field').forEach(x=>x.classList.toggle('hidden',value!=='delivery'));$$('.pickup-field').forEach(x=>x.classList.toggle('hidden',value!=='pickup'));const address=$('[name="address"]');if(address)address.required=value==='delivery';const total=$('#checkoutTotal');if(total)total.textContent=money(checkoutTotalFor(value));}
+function createOrder(formData){const id='MCD-'+Math.floor(100000+Math.random()*900000);const fulfillment=formData.get('fulfillment');const order={id,createdAt:new Date().toISOString(),status:'accepted',statusIndex:0,items:cart.map(i=>({...i})),subtotal:subtotal(),delivery:fulfillment==='delivery'?deliveryCost():0,discount:discount(),total:checkoutTotalFor(fulfillment),customer:{name:formData.get('name'),phone:formData.get('phone'),city:formData.get('city'),address:fulfillment==='delivery'?formData.get('address'):formData.get('branch'),note:formData.get('note')},fulfillment,payment:formData.get('payment'),schedule:formData.get('schedule')||'Hozir'};orders.unshift(order);writeStore(STORAGE.orders,orders);const earned=Math.floor(order.total/10000);const previousPoints=readStore(STORAGE.points,0);const points=Math.max(0,previousPoints-(useRewardPoints?200:0))+earned;writeStore(STORAGE.points,points);lastOrderId=id;cart=[];appliedCoupon=false;useRewardPoints=false;writeStore(STORAGE.cart,cart);renderCart();closeModal('checkoutModal');$('#successOrderCode').textContent=id;$('#successInfo').textContent=`${order.customer.name} · ${money(order.total)} · ${earned} bonus ball · ${order.schedule}`;openModal('successModal');}
+function findOrder(id){return orders.find(o=>o.id.toUpperCase()===String(id).trim().toUpperCase())}
+function statusMarkup(order){const idx=Math.max(0,STATUS.findIndex(s=>s.id===order.status));return `<strong>${escapeHTML(order.id)} — ${escapeHTML(STATUS[idx]?.label||'Holati yangilanmoqda')}</strong><div class="mini-steps">${STATUS.map((s,i)=>`<div class="mini-step ${i<=idx?'current':''}"><span class="mini-dot"></span><span>${escapeHTML(s.label)}</span>${i===idx?'<b>Hozir</b>':''}</div>`).join('')}</div><small style="display:block;margin-top:8px;color:#888">${escapeHTML(STATUS[idx]?.detail||'')}</small>`}
+function trackOrder(id){const order=findOrder(id);const result=$('#trackResult');result.classList.remove('hidden');if(!order){result.innerHTML='<b>Buyurtma topilmadi.</b><p>Raqamni tekshirib qayta urinib ko‘ring. Bu demo saytda buyurtma shu brauzerda yaratilgan bo‘lishi kerak.</p>';return}result.innerHTML=statusMarkup(order);}
+function renderOrderHistory(){const box=$('#orderHistoryList');if(!orders.length){box.innerHTML='<div class="cart-empty"><span>📦</span><b>Buyurtmalar tarixi bo‘sh</b><p>Hali buyurtma bermagansiz.</p></div>';return}box.innerHTML=orders.map(o=>`<article class="history-order"><div><b>${escapeHTML(o.id)}</b><small>${new Date(o.createdAt).toLocaleString('uz-UZ')} · ${o.items.reduce((n,i)=>n+i.qty,0)} ta mahsulot</small></div><strong>${money(o.total)}</strong><span class="history-status">${escapeHTML(STATUS.find(st=>st.id===o.status)?.label||'Holati')}</span><button class="btn btn-outline" data-history-track="${escapeHTML(o.id)}">Kuzatish</button></article>`).join('')}
+function renderOperator(){const box=$('#operatorOrders');if(!orders.length){box.innerHTML='<div class="cart-empty"><span>📋</span><b>Hozircha buyurtmalar yo‘q</b><p>Avval demo buyurtma yarating.</p></div>';return}box.innerHTML=orders.map(o=>`<div class="operator-order"><div><b>${escapeHTML(o.id)} · ${escapeHTML(o.customer.name)}</b><small>${escapeHTML(o.customer.phone)} · ${money(o.total)} · ${new Date(o.createdAt).toLocaleString('uz-UZ')}</small></div><select data-order-status="${escapeHTML(o.id)}" aria-label="Buyurtma holati">${STATUS.map(s=>`<option value="${s.id}" ${o.status===s.id?'selected':''}>${escapeHTML(s.label)}</option>`).join('')}</select></div>`).join('')}
+function updateOrderStatus(id,status){const order=findOrder(id);if(!order)return;order.status=status;order.statusIndex=STATUS.findIndex(s=>s.id===status);writeStore(STORAGE.orders,orders);renderOperator();const shown=$('#trackInput').value.trim();if(shown.toUpperCase()===id.toUpperCase())trackOrder(id);showToast('Buyurtma holati yangilandi')}
+function applyCoupon(){const code=$('#couponInput').value.trim().toUpperCase();if(code==='MAZZA10'||code==='MCD10'){if(!cart.length){$('#couponMessage').textContent='Avval savatga mahsulot qo‘shing.';return}appliedCoupon=true;$('#couponMessage').textContent='10% demo chegirma qo‘llandi.';$('#couponMessage').style.color='var(--green)';renderCart()}else{$('#couponMessage').textContent='Bu promo-kod topilmadi.';$('#couponMessage').style.color='var(--red)';appliedCoupon=false;renderCart()}}
+function openAccount(){if(profile){$('#accountNameInput').value=profile.name||'';$('#accountPhoneInput').value=profile.phone||'';$('#accountWelcome').textContent=`Xush kelibsiz, ${profile.name}!`}else{$('#accountWelcome').textContent='Profil ma’lumotlarini kiriting.'}openModal('accountModal')}
+function exportOrdersCSV(){if(!orders.length){showToast('Eksport qilish uchun buyurtma yo‘q');return}const rows=[['Buyurtma','Sana','Mijoz','Telefon','Jami','Holat','Qabul qilish']];orders.forEach(o=>rows.push([o.id,new Date(o.createdAt).toLocaleString('uz-UZ'),o.customer.name,o.customer.phone,o.total,STATUS.find(s=>s.id===o.status)?.label||o.status,o.fulfillment]));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='uzb-mcdonalds-buyurtmalar.csv';a.click();URL.revokeObjectURL(url);showToast('Buyurtmalar CSV faylga tayyorlandi')}
 
-  // Mobile navigation
-  const menuToggle = $('#menuToggle');
-  const mainNav = $('#mainNav');
-  if (menuToggle && mainNav) {
-    menuToggle.addEventListener('click', () => {
-      const isOpen = mainNav.classList.toggle('open');
-      menuToggle.setAttribute('aria-expanded', String(isOpen));
-    });
-    mainNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-      mainNav.classList.remove('open');
-      menuToggle.setAttribute('aria-expanded', 'false');
-    }));
-  }
-
-  // Official images may be served by BTS; fallback remains an official image URL.
-  $$('img[data-fallback]').forEach((img) => {
-    img.addEventListener('error', () => {
-      if (img.dataset.fallback && img.src !== img.dataset.fallback) img.src = img.dataset.fallback;
-      else img.classList.add('image-unavailable');
-    });
-  });
-
-  const orderModal = $('#orderModal');
-  const operatorModal = $('#operatorModal');
-  const orderForm = $('#orderForm');
-  const orderSuccess = $('#orderSuccess');
-  const formFields = orderForm ? [...orderForm.querySelectorAll('input,select,button')].filter((el) => el.type !== 'submit') : [];
-
-  function openModal(modal) {
-    if (!modal) return;
-    modal.classList.add('is-open');
-    modal.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('modal-open');
-    const focusable = modal.querySelector('input,select,button');
-    if (focusable) setTimeout(() => focusable.focus(), 40);
-  }
-  function closeModal(modal) {
-    if (!modal) return;
-    modal.classList.remove('is-open');
-    modal.setAttribute('aria-hidden', 'true');
-    if (!$('.modal-backdrop.is-open')) document.body.classList.remove('modal-open');
-  }
-  $$('[data-close-modal]').forEach((button) => button.addEventListener('click', () => closeModal(button.closest('.modal-backdrop'))));
-  [orderModal, operatorModal].forEach((modal) => {
-    if (modal) modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(modal); });
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') $$('.modal-backdrop.is-open').forEach(closeModal);
-  });
-
-  function openOrder(serviceName = '') {
-    if (orderForm) orderForm.reset();
-    if (orderSuccess) orderSuccess.hidden = true;
-    if (orderForm) orderForm.classList.remove('order-complete');
-    const serviceSelect = $('#orderService');
-    if (serviceSelect && serviceName) {
-      const match = [...serviceSelect.options].find((option) => option.textContent.trim().toLowerCase() === serviceName.toLowerCase());
-      if (match) serviceSelect.value = match.value;
-      else if (/kuryer/i.test(serviceName)) serviceSelect.value = 'Kuryer xizmati';
-    }
-    openModal(orderModal);
-  }
-  $$('[data-open-order]').forEach((trigger) => trigger.addEventListener('click', (event) => {
-    event.preventDefault();
-    const cardTitle = trigger.closest('.service-card')?.querySelector('h3')?.textContent?.trim();
-    const serviceName = trigger.dataset.service || cardTitle || '';
-    openOrder(serviceName);
-  }));
-  const accountBtn = $('.account-btn');
-  if (accountBtn && !accountBtn.hasAttribute('data-open-order')) {
-    accountBtn.addEventListener('click', (event) => { event.preventDefault(); document.querySelector('#track')?.scrollIntoView({ behavior: 'smooth' }); });
-  }
-
-  // Create local demo orders
-  if (orderForm) {
-    orderForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!orderForm.reportValidity()) return;
-      const data = new FormData(orderForm);
-      const now = new Date().toISOString();
-      const orderNumber = `BTS${String(Date.now()).slice(-8)}`;
-      const order = {
-        id: orderNumber,
-        service: String(data.get('service') || ''),
-        parcel: String(data.get('parcel') || ''),
-        weight: String(data.get('weight') || ''),
-        sender: String(data.get('sender') || ''),
-        senderPhone: String(data.get('senderPhone') || ''),
-        fromAddress: String(data.get('fromAddress') || ''),
-        receiver: String(data.get('receiver') || ''),
-        receiverPhone: String(data.get('receiverPhone') || ''),
-        toAddress: String(data.get('toAddress') || ''),
-        statusIndex: 0,
-        createdAt: now,
-        events: [{ statusIndex: 0, at: now }]
-      };
-      const orders = readOrders();
-      orders.unshift(order);
-      saveOrders(orders);
-      $('#createdOrderNumber').textContent = orderNumber;
-      orderSuccess.hidden = false;
-      orderForm.classList.add('order-complete');
-      const trackingInput = $('#trackingNumber');
-      if (trackingInput) trackingInput.value = orderNumber;
-    });
-  }
-
-  // Tracking - returns only locally saved demo shipments, never fake a live BTS result.
-  const trackForm = $('#trackForm');
-  const trackInput = $('#trackingNumber');
-  const trackResult = $('#trackResult');
-  function renderTracking(order) {
-    if (!trackResult) return;
-    trackResult.replaceChildren();
-    trackResult.classList.add('show');
-    if (!order) {
-      const message = document.createElement('div');
-      message.className = 'track-empty';
-      message.textContent = 'Bu raqam ushbu brauzerda yaratilgan demo buyurtmalar orasidan topilmadi. Haqiqiy BTS jo‘natmasining holatini ko‘rish uchun kompaniyaning kuzatuv API tizimiga ulanish kerak.';
-      trackResult.append(message);
-      return;
-    }
-    const status = document.createElement('div');
-    status.className = 'track-status-head';
-    const left = document.createElement('div');
-    const tiny = document.createElement('small'); tiny.textContent = 'BUYURTMA ' + order.id;
-    const strong = document.createElement('strong'); strong.textContent = steps[order.statusIndex] || steps[0];
-    left.append(tiny, strong);
-    const pill = document.createElement('span'); pill.className = 'status-pill ' + (order.statusIndex === 4 ? 'delivered' : 'in-progress');
-    pill.textContent = order.statusIndex === 4 ? 'YETKAZILDI' : 'JARAYONDA';
-    status.append(left, pill);
-    const meta = document.createElement('p');
-    meta.className = 'track-meta';
-    meta.textContent = `${order.service} · ${order.parcel} · ${order.weight} kg · Yaratilgan: ${formatDate(order.createdAt)}`;
-    const timeline = document.createElement('div'); timeline.className = 'track-timeline';
-    steps.forEach((step, index) => {
-      const item = document.createElement('div');
-      item.className = 'timeline-step ' + (index <= order.statusIndex ? 'done' : '');
-      const dot = document.createElement('span'); dot.className = 'timeline-dot'; dot.textContent = index < order.statusIndex ? '✓' : (index + 1);
-      const text = document.createElement('div'); text.className = 'timeline-copy';
-      const label = document.createElement('b'); label.textContent = step;
-      const event = (order.events || []).filter((entry) => entry.statusIndex === index).slice(-1)[0];
-      const date = document.createElement('small'); date.textContent = event ? formatDate(event.at) : 'Kutilmoqda';
-      text.append(label, date); item.append(dot, text); timeline.append(item);
-    });
-    const demo = document.createElement('p');
-    demo.className = 'workflow-note tracking-disclaimer';
-    demo.textContent = 'Demo ma’lumot: status ushbu brauzerdagi operator panelidan o‘zgartiriladi. Haqiqiy BTS jo‘natma statusi emas.';
-    trackResult.append(status, meta, timeline, demo);
-  }
-  if (trackForm && trackInput && trackResult) {
-    trackForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const number = trackInput.value.trim().toUpperCase();
-      if (!number) { renderTracking(null); return; }
-      const order = readOrders().find((item) => item.id.toUpperCase() === number);
-      renderTracking(order || null);
-    });
-  }
-
-  // Local demo operator panel - lets the site owner test status progression on this browser.
-  const operatorOpen = $('#operatorOpen');
-  const operatorOrders = $('#operatorOrders');
-  function renderOperatorOrders() {
-    if (!operatorOrders) return;
-    operatorOrders.replaceChildren();
-    const orders = readOrders();
-    if (!orders.length) {
-      const empty = document.createElement('div');
-      empty.className = 'operator-empty';
-      empty.textContent = 'Hozircha buyurtma yo‘q. Avval “Buyurtma berish” orqali test buyurtma yarating.';
-      operatorOrders.append(empty);
-      return;
-    }
-    orders.forEach((order) => {
-      const row = document.createElement('div'); row.className = 'operator-order';
-      const details = document.createElement('div'); details.className = 'operator-order-details';
-      const id = document.createElement('b'); id.textContent = order.id;
-      const route = document.createElement('span'); route.textContent = `${order.sender} → ${order.receiver}`;
-      const status = document.createElement('small'); status.textContent = steps[order.statusIndex] || steps[0];
-      details.append(id, route, status);
-      const controls = document.createElement('div'); controls.className = 'operator-order-controls';
-      const select = document.createElement('select'); select.setAttribute('aria-label', `Status: ${order.id}`);
-      steps.forEach((step, index) => {
-        const option = document.createElement('option'); option.value = String(index); option.textContent = step;
-        if (index === order.statusIndex) option.selected = true;
-        select.append(option);
-      });
-      select.addEventListener('change', () => {
-        const fresh = readOrders();
-        const target = fresh.find((item) => item.id === order.id);
-        if (!target) return;
-        target.statusIndex = Number(select.value);
-        target.events = target.events || [];
-        target.events.push({ statusIndex: target.statusIndex, at: new Date().toISOString() });
-        saveOrders(fresh);
-        renderOperatorOrders();
-        const input = $('#trackingNumber');
-        if (input && input.value.trim().toUpperCase() === order.id) {
-          renderTracking(fresh.find((item) => item.id === order.id));
-        }
-      });
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-order'; remove.textContent = 'O‘chirish';
-      remove.addEventListener('click', () => {
-        saveOrders(readOrders().filter((item) => item.id !== order.id));
-        renderOperatorOrders();
-      });
-      controls.append(select, remove);
-      row.append(details, controls); operatorOrders.append(row);
-    });
-  }
-  if (operatorOpen) operatorOpen.addEventListener('click', () => { renderOperatorOrders(); openModal(operatorModal); });
-
-  $('#successTrack')?.addEventListener('click', () => {
-    const id = $('#createdOrderNumber')?.textContent || '';
-    if (trackInput) trackInput.value = id;
-    closeModal(orderModal);
-    document.querySelector('#track')?.scrollIntoView({ behavior: 'smooth' });
-    const found = readOrders().find((item) => item.id === id);
-    renderTracking(found);
-  });
-  $('#anotherOrder')?.addEventListener('click', () => openOrder(''));
-})();
+function init(){renderProducts();renderCart();if(profile)$('#accountLabel').textContent=profile.name.split(' ')[0];$$('[data-category]').forEach(b=>b.addEventListener('click',()=>{setCategory(b.dataset.category);$('#menu').scrollIntoView({behavior:'smooth'})}));$('#menuFilters').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(b)setCategory(b.dataset.category)});$('#menuSearch').addEventListener('input',e=>{searchTerm=e.target.value;renderProducts()});$('#sortSelect').addEventListener('change',renderProducts);$('#favoritesOnlyBtn').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;renderProducts();$('#menu').scrollIntoView({behavior:'smooth'})});$('#clearSearch').addEventListener('click',()=>{$('#menuSearch').value='';searchTerm='';favoritesOnly=false;setCategory('all')});$('#showAllProducts').addEventListener('click',()=>{favoritesOnly=false;setCategory('all');$('#menuSearch').value='';searchTerm='';$('#menu').scrollIntoView({behavior:'smooth'})});
+  $('#productGrid').addEventListener('click',e=>{const fav=e.target.closest('[data-favorite]');if(fav){const id=fav.dataset.favorite;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];writeStore(STORAGE.favs,favorites);renderProducts();return}const p=e.target.closest('[data-product]');if(p)openProductModal(p.dataset.product)});
+  $('#productModalContent').addEventListener('click',e=>{const size=e.target.closest('[data-size]');if(size){$$('[data-size]',$('#productModalContent')).forEach(b=>b.classList.toggle('selected',b===size));updateModalPrice();return}if(e.target.closest('#modalAdd')&&currentProduct){const sizeChoice=$('[data-size].selected',$('#productModalContent'))?.dataset.size||'';const addons=$$('[data-addon-index]:checked',$('#productModalContent')).map(cb=>currentProduct.addons[Number(cb.dataset.addonIndex)]?.[0]).filter(Boolean);const options=[sizeChoice,...addons].filter(Boolean);addToCart(currentProduct,1,options,modalExtraPrice());closeModal('productModal')}});
+  $('#productModalContent').addEventListener('change',e=>{if(e.target.matches('[data-addon-index]'))updateModalPrice()});
+  $('#cartOpen').addEventListener('click',openCart);$('#floatingCart').addEventListener('click',openCart);$('#cartOverlay').addEventListener('click',closeCart);$('#cartItems').addEventListener('click',e=>{const close=e.target.closest('[data-close="cart"]');if(close){closeCart();return}const b=e.target.closest('[data-qty]');if(b)changeQty(b.dataset.qty,Number(b.dataset.delta))});$('#checkoutOpen').addEventListener('click',openCheckout);$('#clearCart').addEventListener('click',()=>{cart=[];appliedCoupon=false;useRewardPoints=false;writeStore(STORAGE.cart,cart);renderCart();showToast('Savat tozalandi')});$('#useRewardPoints').addEventListener('change',e=>{useRewardPoints=e.target.checked;renderCart()});$('#couponApply').addEventListener('click',applyCoupon);$('#couponInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyCoupon()}});
+  $('#checkoutForm').addEventListener('change',e=>{if(e.target.name==='fulfillment')updateFulfillment()});$('#checkoutForm').addEventListener('submit',e=>{e.preventDefault();if(!cart.length){showToast('Savat bo‘sh');return}createOrder(new FormData(e.currentTarget));e.currentTarget.reset();updateFulfillment()});updateFulfillment();
+  $('#trackForm').addEventListener('submit',e=>{e.preventDefault();trackOrder($('#trackInput').value);});$('#successTrack').addEventListener('click',()=>{const id=lastOrderId;closeModal('successModal');$('#trackInput').value=id;trackOrder(id);$('#tracking').scrollIntoView({behavior:'smooth'})});$('#copyOrderCode').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#successOrderCode').textContent);showToast('Buyurtma raqami nusxalandi')}catch{showToast('Raqam: '+$('#successOrderCode').textContent)}});
+  $('#accountBtn').addEventListener('click',openAccount);$('#orderHistoryOpen').addEventListener('click',()=>{renderOrderHistory();closeModal('accountModal');openModal('orderHistoryModal')});$('#orderHistoryList').addEventListener('click',e=>{const b=e.target.closest('[data-history-track]');if(b){closeModal('orderHistoryModal');$('#trackInput').value=b.dataset.historyTrack;trackOrder(b.dataset.historyTrack);$('#tracking').scrollIntoView({behavior:'smooth'})}});$('#exportOrders').addEventListener('click',exportOrdersCSV);$('#accountForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget);profile={name:f.get('accountName'),phone:f.get('accountPhone')};writeStore(STORAGE.profile,profile);$('#accountLabel').textContent=profile.name.split(' ')[0];closeModal('accountModal');showToast('Profil saqlandi')});$('#operatorOpen').addEventListener('click',()=>{renderOperator();openModal('operatorModal')});$('#operatorOrders').addEventListener('change',e=>{if(e.target.matches('[data-order-status]'))updateOrderStatus(e.target.dataset.orderStatus,e.target.value)});
+  $('#rewardsBtn').addEventListener('click',()=>showToast('Sizda '+readStore(STORAGE.points,0)+' demo bonus ball bor.'));$('#findLocation').addEventListener('click',()=>{const city=$('#citySelect').value;$('#locationOutput').innerHTML=`<b>${escapeHTML(city)} · Demo filial</b><br>Manzil: namoyish uchun ko‘rsatilgan manzil.<br><small>Haqiqiy restoran manzili yoki ishlash vaqti emas.</small>`});
+  $$('[data-deal]').forEach(b=>b.addEventListener('click',()=>{const map={friends:['cheese','fries','cola'],crunch:['nuggets','fries'],sweet:['sundae','softserve']};map[b.dataset.deal].forEach(id=>{const p=productById(id);addToCart(p,1,[]) });openCart()}));
+  $$('[data-close="cart"]').forEach(b=>b.addEventListener('click',closeCart));$$('[data-close="modal"]').forEach(b=>b.addEventListener('click',()=>{const modal=b.closest('.modal-backdrop');if(modal)closeModal(modal.id)}));$$('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCart();$$('.modal-backdrop.open').forEach(m=>closeModal(m.id))}});
+  $('#mobileToggle').addEventListener('click',()=>$('#mainNav').classList.toggle('open'));$$('.nav-link').forEach(a=>a.addEventListener('click',()=>$('#mainNav').classList.remove('open')));$('#searchToggle').addEventListener('click',()=>{$('#menu').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#menuSearch').focus(),450)});
+  const anchors=$$('.nav-link');const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){anchors.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+entry.target.id))}}),{rootMargin:'-35% 0px -55% 0px'});['top','menu','deals','delivery','locations'].forEach(id=>{const el=document.getElementById(id);if(el)observer.observe(el)});
+}
+document.addEventListener('DOMContentLoaded',init);

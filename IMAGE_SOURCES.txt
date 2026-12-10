@@ -1,0 +1,11 @@
+UZB McDonald's — rasm manbalari
+
+Mahsulot rasmlari McDonald's korporativ Media Assets Library serveridan to'g'ridan-to'g'ri yuklanadi:
+https://corporate.mcdonalds.com/corpmcd/our-stories/media-assets.html
+
+Sayt tashqi rasm URL'laridan foydalanadi; Vercel deploy ichidagi lokal rasm yo'llariga bog'liq emas.
+Rasm yuklashda referrerpolicy=no-referrer ishlatiladi.
+
+Eslatma: bu loyiha demo assortimentidir. Menyudagi ayrim maxsus/mahalliy demo nomlar (masalan, piyoz halqasi, cheese sticks, wrap, wings yoki brownie) McDonald'sning har bir mamlakatdagi rasmiy menyusida bo'lmasligi mumkin; bunday mahsulotlar uchun korporativ kutubxonadagi eng yaqin original mahsulot fotosurati qo'yilgan.
+
+Rasmlar McDonald's korporativ media kutubxonasidan olingan. Saytni ommaviy yoki tijorat maqsadida nashr qilishdan oldin brend va foto foydalanish huquqlarini tekshiring.
